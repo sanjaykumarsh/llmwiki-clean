@@ -1,84 +1,99 @@
 # LLMwiki
 
-LLMwiki is a pattern for building compounding, persistent personal knowledge bases. Instead of using traditional RAG (Retrieval-Augmented Generation) which parses documents and answers queries from scratch every single time, LLMwiki uses an LLM agent to incrementally compile, cross-reference, and structure markdown files that compile knowledge over time.
+LLMwiki turns your documents into a linked wiki. Upload a document and Google Gemini writes a summary page, creates or updates pages for the main ideas, and links them together. You can then read the wiki, ask it questions and see how the pages connect.
 
-This workspace contains a unified, zero-config local Python application featuring a **FastAPI backend** (orchestrating search indexing, text parsing, and Gemini API agent loops) and a **premium Cyberpunk/Obsidian-hybrid dark-mode frontend** (delivering split-screen reader panels, chat drawers, and interactive D3.js force-directed graphs).
+## What it does
 
----
+- **Builds pages from documents**: PDF, Word (`.docx`), text, Markdown and HTML files
+- **Answers questions** from the wiki, naming the pages it used. Useful answers can be saved as new pages
+- **Checks the wiki** for broken links, pages nothing links to, contradictions and gaps
+- **Shows an interactive graph** of how pages connect
+- **Lets you edit** any page as Markdown
+- **Keeps projects separate**, and lets you share one with other users as read-only or read-write
 
-## 📁 Workspace Folder Structure
+## Get started
 
-```
-llmwiki/
-├── raw/                 # Immutable source files (PDFs, TXT, MD, HTML)
-├── wiki/                # Compounding wiki markdown files (LLM-managed)
-│   ├── index.md         # Table of contents catalog
-│   └── log.md           # Append-only operation history
-├── wiki_schema.md       # Target system schema rules for the LLM agent
-├── server.py            # FastAPI server and static asset router
-├── agent.py             # Agent workflows (Ingest, Query, Lint) and search
-├── index.html           # Web UI layout template
-├── styles.css           # Glassmorphism design and styles
-├── app.js               # Frontend controller and D3 graph engine
-├── test_wiki.py         # Unit tests checking core indexing and link linting
-└── README.md            # This documentation file
-```
+You need a [Gemini API key](https://aistudio.google.com/apikey), and either Docker or Python 3.11 or newer.
 
----
+### With Docker
 
-## ✨ Key Features
-
-1. **Obsidian-Compatible Wiki**: The folder layout, double-bracket internal linking (`[[page-name]]`), kebab-case lowercase file naming, and YAML metadata frontmatter conform fully to Obsidian standards.
-2. **Interactive Visual Graph**: A dynamic 2D force-directed node graph representing the compiled wiki pages, their categories, and connections. Drag nodes to reshape, hover for details, and click any node to open it in the document reader.
-3. **Agentic Ingestion**: Automatically compiles uploaded raw documents into source summaries and links them to updated or newly created concept/entity pages.
-4. **Compounding Queries**: Queries the wiki by retrieving pages using a lightweight local TF-IDF search index. The agent answers questions with inline page citations, and drafts a new compounding wiki page of the analysis which can be saved to the wiki.
-5. **Structural & Semantic Linting**: Programmatically scans for broken links, orphan pages, and formatting errors, and uses Gemini to spot contradictions and data gaps.
-6. **Code Editor**: A built-in markdown code editor to manually edit or override wiki pages.
-
----
-
-## 🚀 Getting Started
-
-### 1. Prerequisites
-Ensure you have Python 3.10+ installed. Install the required dependencies:
 ```bash
-py -m pip install fastapi uvicorn google-generativeai python-multipart python-dotenv pypdf
+git clone https://github.com/sanjaykumarsh/llmwiki-clean.git
+cd llmwiki-clean
+docker compose up -d
 ```
 
-### 2. Launching the App
-Run the FastAPI server inside your workspace folder:
+### With Python
+
 ```bash
-py server.py
+git clone https://github.com/sanjaykumarsh/llmwiki-clean.git
+cd llmwiki-clean
+python -m venv .venv
+.venv\Scripts\Activate.ps1      # Windows
+source .venv/bin/activate       # macOS or Linux
+pip install -r requirements.txt
+python server.py
 ```
-The application will start, served at: **`http://127.0.0.1:8000`**
 
-### 3. Quick Start Flow
-1. Open `http://127.0.0.1:8000` in your browser.
-2. Click the **Settings** gear icon (top-right) and enter your **Gemini API Key**. This will save it locally to a `.env` file in the workspace directory.
-3. Select a model in the right drawer (defaults to **Gemini 1.5 Flash** for speed; you can select **Gemini 1.5 Pro** for complex reasoning).
-4. Click **Add** in the *Raw Sources* panel (left side) and upload your document (PDF, TXT, MD).
-5. Click the uploaded file in the list and click **Compile into Wiki**. The terminal logs will show the pages created and updated.
-6. Switch to the **Interactive Graph** tab to explore your knowledge graph or type questions in the **Query** tab.
+### First steps
 
----
+1. Open http://localhost:8000 and create your account. **The first account created is the owner**: only it can change the Gemini key, so create yours before anyone else can connect.
+2. Click the **Settings** gear and add your Gemini API key.
+3. Create a project.
+4. Click **Add** under *Raw Sources* and upload a document.
+5. Select the document and click **Compile Into Wiki**.
+6. Read the new pages, open **Interactive Graph**, or ask something in the **Query** tab.
 
-## 🛠️ Verification & Testing
+The model can be changed at the top right: Gemini 3.5 Flash-Lite is the fast default, and Gemini 3.8 Flash suits harder questions.
 
-We have built a unit test suite to verify internal operations. Run tests using:
+## Settings
+
+Everything is optional. To change a setting, copy `.env.example` to `.env` and edit it.
+
+| Setting | What it does |
+|---|---|
+| `GEMINI_API_KEY` | Your Gemini key, if you prefer not to add it in the app |
+| `SECRET_KEY` | Signs logins. Created for you if empty; example and short keys are refused |
+| `HOST`, `PORT` | Address and port without Docker. The default is this computer only, port 8000 |
+| `LLMWIKI_PORT` | Port with Docker |
+| `DATABASE_URL` | Where the SQLite database is kept, without Docker |
+| `CORS_ORIGINS` | Other websites allowed to call the API. None by default |
+
+## Privacy and security
+
+- The text of your documents and wiki pages is sent to Google Gemini when you build pages, ask questions or check the wiki. Don't upload anything you may not share with Google.
+- The server accepts connections only from this computer unless you change that. Before opening it to others, put it behind HTTPS.
+- Passwords are stored as bcrypt hashes, and sign-ins last 30 minutes.
+- Keep `.env` and `llmwiki.db` private. Git ignores both.
+
+## How it works
+
+| File | Purpose |
+|---|---|
+| `server.py` | FastAPI server: pages, projects, uploads and the API |
+| `agent.py` | Gemini prompts for building pages, answering and checking |
+| `auth.py`, `settings.py` | Sign-in, and saved settings |
+| `database.py` | SQLite tables: users, projects, memberships, wiki pages, documents |
+| `index.html`, `app.js`, `styles.css` | The web page, with a D3.js graph |
+| `wiki_schema.md` | The rules Gemini follows when writing pages |
+
+Pages use `[[page-name]]` links and front matter, the same style as Obsidian. They are stored in the database, not as files.
+
+## Tests
+
 ```bash
-py test_wiki.py
+pip install -r requirements-dev.txt
+python -m pytest
 ```
-This tests:
-- Raw text parsing.
-- TF-IDF indexing and search ranking.
-- Programmatic link extraction, broken link mapping, and orphan page detection.
 
----
+The tests don't call Gemini, so they need no key.
 
-## 🔗 Obsidian Integration
-Because LLMwiki maintains Obsidian standards, you can open the parent workspace folder directly as a vault in Obsidian. The LLM agent acts as the developer and indexer, and Obsidian can serve as your viewer, letting you browse the graph, run manual edits, or export slide decks via Marp.
+## More guides
 
----
+- [Quick start](QUICKSTART.md) and [quick reference](QUICK_REFERENCE.md)
+- [Installation](INSTALL.md), [Docker](DOCKER_GUIDE.md) and the [deployment checklist](DEPLOYMENT_CHECKLIST.md)
+- [API reference](API_REFERENCE.md). The running server also shows its API at http://localhost:8000/docs
+- [Database and projects](SQLITE_MIGRATION.md)
 
 ## License
 

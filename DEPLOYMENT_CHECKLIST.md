@@ -7,7 +7,7 @@ Use this checklist to ensure a smooth deployment, whether local development, sta
 ## 📋 Pre-Deployment
 
 ### Prerequisites Check
-- [ ] Docker installed and running (or Python 3.9+ for native)
+- [ ] Docker installed and running (or Python 3.11+ for native)
 - [ ] Gemini API key obtained from https://ai.google.dev/
 - [ ] 2 GB RAM available
 - [ ] 500 MB disk space available
@@ -15,15 +15,12 @@ Use this checklist to ensure a smooth deployment, whether local development, sta
 
 ### Project Preparation
 - [ ] Cloned/downloaded LLMwiki project
-- [ ] Read INSTALL.md (this document)
+- [ ] Read INSTALL.md
 - [ ] Read QUICKSTART.md for your deployment method
 - [ ] Database backed up if upgrading existing installation
 
 ### Environment Setup
-- [ ] `.env.example` exists in project root
-- [ ] `.env` created from `.env.example`
-- [ ] GEMINI_API_KEY set in `.env`
-- [ ] SECRET_KEY set to secure random value in `.env`
+- [ ] Gemini key ready to add in Settings, or set as GEMINI_API_KEY in `.env`
 - [ ] `.env` file NOT committed to version control
 - [ ] .gitignore includes `.env`
 
@@ -36,31 +33,28 @@ Use this checklist to ensure a smooth deployment, whether local development, sta
 - [ ] .dockerignore exists and optimized
 - [ ] Docker build succeeds: `docker build -t llmwiki:latest .`
 - [ ] Image size is reasonable (< 500 MB)
-- [ ] Image scanning shows no critical vulnerabilities: `docker scan llmwiki:latest`
+- [ ] Image scanning shows no critical vulnerabilities: `trivy image llmwiki:latest`
 
 ### Configuration
 - [ ] docker-compose.yml exists
-- [ ] Volume mounts configured:
-  - [ ] llmwiki.db (database persistence)
-  - [ ] wiki/ (wiki pages)
-  - [ ] raw/ (raw documents)
-- [ ] Port mapping correct (8000:8000)
+- [ ] `llmwiki_data` volume present (database and saved settings)
+- [ ] Port open only to this computer, unless you chose otherwise
 - [ ] Environment variables properly set
 - [ ] Health checks configured
 - [ ] Resource limits set (optional but recommended)
 
 ### Container Deployment
-- [ ] Container builds without errors: `docker-compose build`
-- [ ] Container starts: `docker-compose up -d`
-- [ ] Container stays running: `docker-compose ps`
-- [ ] Logs are clean: `docker-compose logs`
-- [ ] Health check passes: `docker inspect llmwiki` shows healthy
+- [ ] Container builds without errors: `docker compose build`
+- [ ] Container starts: `docker compose up -d`
+- [ ] Container stays running: `docker compose ps`
+- [ ] Logs are clean: `docker compose logs`
+- [ ] Health check passes: `docker compose ps` shows healthy
 - [ ] Port 8000 accessible locally
 
 ### Testing Container
 - [ ] API responds: `curl http://localhost:8000/api/health`
 - [ ] Frontend loads: Browser shows login screen at http://localhost:8000
-- [ ] Database created: `docker exec llmwiki ls -la /app/llmwiki.db`
+- [ ] Database created: `docker compose exec llmwiki ls /home/llmwiki/data`
 - [ ] No permission errors in logs
 - [ ] Network connectivity works
 
@@ -69,7 +63,7 @@ Use this checklist to ensure a smooth deployment, whether local development, sta
 ## 🔐 Security Checklist
 
 ### Secrets Management
-- [ ] SECRET_KEY is strong (32+ characters)
+- [ ] First account created by you (it becomes the owner)
 - [ ] GEMINI_API_KEY is valid and not shared
 - [ ] .env file is NOT in version control
 - [ ] No secrets in Dockerfile or docker-compose.yml
@@ -92,13 +86,12 @@ Use this checklist to ensure a smooth deployment, whether local development, sta
 
 ### Network Security
 - [ ] HTTPS not required for local (but check firewall)
-- [ ] CORS settings appropriate for deployment environment
-- [ ] API rate limiting configured (recommended)
-- [ ] File upload size limits enforced
+- [ ] CORS_ORIGINS empty unless another website needs the API
+- [ ] Rate and upload size limits set in the reverse proxy (the app has none)
 - [ ] SQL injection prevention (SQLAlchemy ORM)
 
 ### Data Protection
-- [ ] Database file permissions restricted (600 or 644)
+- [ ] Database file readable only by the account running the server
 - [ ] Backups encrypted if stored remotely
 - [ ] Sensitive logs not exposed
 - [ ] User passwords never logged
@@ -131,7 +124,7 @@ Use this checklist to ensure a smooth deployment, whether local development, sta
 - [ ] Log aggregation configured
 - [ ] Backup/restore tested
 - [ ] Disaster recovery plan documented
-- [ ] High availability setup (if needed)
+- [ ] Only one copy of the server running
 
 ---
 
@@ -143,15 +136,6 @@ Use this checklist to ensure a smooth deployment, whether local development, sta
 - [ ] Volume mounted for persistence
 - [ ] Backup strategy in place
 - [ ] `sqlite3 llmwiki.db ".tables"` shows all tables
-
-### PostgreSQL (Production)
-- [ ] PostgreSQL service running
-- [ ] Database created: `llmwiki`
-- [ ] User created with correct permissions
-- [ ] Connection string in DATABASE_URL
-- [ ] Backup schedule configured
-- [ ] `psql` connection test succeeds
-- [ ] Connection pooling configured (PgBouncer)
 
 ### Database Initialization
 - [ ] All 5 tables created:

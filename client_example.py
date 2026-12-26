@@ -9,6 +9,8 @@ This shows how to:
 4. Ingest documents into wiki
 5. Query the wiki
 6. Share projects with other users
+
+Needs one extra package: pip install requests
 """
 
 import requests
@@ -17,7 +19,7 @@ import sys
 
 # Configuration
 BASE_URL = "http://localhost:8000"
-GEMINI_MODEL = "gemini-flash-lite-latest"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 class LLMWikiClient:
     def __init__(self, base_url=BASE_URL):

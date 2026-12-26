@@ -2,42 +2,12 @@
 
 > A multi-user, multi-project wiki platform powered by AI, now containerized with Docker
 
-## ⭐ What's New
-
-### Recent Updates (Current Release)
-
-✅ **Authentication System**
-- User registration and login
-- JWT token-based security
-- Logout functionality
-- Session persistence
-
-✅ **Multi-Project Support**
-- Create unlimited projects
-- Switch between projects
-- Project-scoped wikis and files
-- User-specific project access
-
-✅ **Team Collaboration**
-- Share projects with team members
-- Permission levels (read-only, read-write)
-- View project members
-- Manage access controls
-
-✅ **Docker Deployment**
-- Production-ready Dockerfile
-- docker-compose configuration
-- One-command startup
-- Database persistence
-
----
-
 ## 🎯 Quick Links
 
 - **Getting Started**: See [QUICKSTART.md](QUICKSTART.md) (5 minutes)
 - **Docker Guide**: See [DOCKER_GUIDE.md](DOCKER_GUIDE.md) (comprehensive)
 - **API Reference**: See [API_REFERENCE.md](API_REFERENCE.md) (all endpoints)
-- **Architecture**: See [README_NEW.md](README_NEW.md) (technical overview)
+- **Architecture**: See [README.md](README.md) (technical overview)
 
 ---
 
@@ -52,7 +22,7 @@ Copy-Item .env.example .env
 notepad .env
 
 # 3. Start application
-docker-compose up -d
+docker compose up -d
 
 # 4. Open browser
 start http://localhost:8000
@@ -67,7 +37,7 @@ cp .env.example .env
 nano .env
 
 # 3. Start application
-docker-compose up -d
+docker compose up -d
 
 # 4. Open browser
 open http://localhost:8000
@@ -79,13 +49,12 @@ open http://localhost:8000
 
 ### Minimum
 - Docker & Docker Compose (for containerized deployment)
-- OR Python 3.9+ (for native deployment)
+- OR Python 3.11+ (for native deployment)
 - 2 GB RAM
 - 500 MB disk space
 
 ### Recommended (Production)
 - Docker & Docker Compose
-- PostgreSQL database
 - 4 GB RAM
 - 10 GB disk space
 - HTTPS certificate (Let's Encrypt)
@@ -127,13 +96,13 @@ cp .env.example .env
 nano .env  # Add your Gemini API key
 
 # Start
-docker-compose up -d
+docker compose up -d
 
 # View logs
-docker-compose logs -f
+docker compose logs -f
 
 # Stop
-docker-compose down
+docker compose down
 ```
 
 Access at: **http://localhost:8000**
@@ -150,10 +119,8 @@ docker build -t llmwiki:latest .
 # Run container
 docker run -d \
   --name llmwiki \
-  -p 8000:8000 \
-  -e GEMINI_API_KEY="your-key-here" \
-  -e SECRET_KEY="your-secret-key" \
-  -v $(pwd)/llmwiki.db:/app/llmwiki.db \
+  -p 127.0.0.1:8000:8000 \
+  -v llmwiki_data:/home/llmwiki/data \
   llmwiki:latest
 
 # View logs
@@ -291,17 +258,13 @@ llmwiki/
 │
 ├── Data
 │   ├── llmwiki.db            # SQLite database
-│   ├── wiki/                 # Wiki markdown files
-│   ├── raw/                  # Raw documents
 │
 └── Documentation
-    ├── README.md              # Original documentation
-    ├── README_NEW.md          # Updated overview
+    ├── README.md              # Overview
     ├── QUICKSTART.md          # 5-minute setup
     ├── DOCKER_GUIDE.md        # Docker complete guide
     ├── API_REFERENCE.md       # API endpoints
-    ├── SQLITE_MIGRATION.md    # Database schema
-    └── CHANGES.md             # What's changed
+    └── SQLITE_MIGRATION.md    # Database schema
 ```
 
 ---
@@ -364,25 +327,12 @@ POST   /api/projects/{id}/config    Save config
 - ✅ Non-root Docker user
 
 ### For Production
-1. Change `SECRET_KEY` in .env:
-   ```bash
-   python -c "import secrets; print(secrets.token_urlsafe(32))"
-   ```
+1. Create the first account yourself: it becomes the owner and controls the Gemini key.
+2. Put the server behind a reverse proxy that provides HTTPS (see [DOCKER_GUIDE.md](DOCKER_GUIDE.md)).
+3. Add rate limiting in the proxy. The app has none.
+4. Back up the database.
 
-2. Use HTTPS:
-   ```bash
-   docker run -p 443:8000 ...
-   ```
-
-3. Use PostgreSQL instead of SQLite:
-   ```yaml
-   DATABASE_URL=postgresql://user:pass@host/db
-   ```
-
-4. Setup reverse proxy (nginx):
-   - SSL termination
-   - Rate limiting
-   - Access logging
+`SECRET_KEY` is created for you if you don't set one.
 
 ---
 
@@ -434,12 +384,12 @@ print(projects)
 
 | Issue | Solution |
 |-------|----------|
-| Port 8000 in use | Change port in `docker-compose.yml` or `server.py` |
+| Port 8000 in use | Set `LLMWIKI_PORT` (Docker) or `PORT` (Python) in `.env` |
 | Database locked | Stop all instances, restart |
 | API key error | Check `.env` file, verify key at https://ai.google.dev/ |
 | Token expired | Login again to get new token |
 | Docker won't start | Check logs: `docker logs llmwiki` |
-| Permission denied | Check file permissions: `chmod 777 llmwiki.db` |
+| Permission denied | The account running the server must own `llmwiki.db` |
 
 **More help**: See [DOCKER_GUIDE.md](DOCKER_GUIDE.md) for complete troubleshooting
 
@@ -460,116 +410,35 @@ SELECT * FROM projects;
 
 ### Backup
 ```bash
-# Stop server
-docker-compose down
+# Docker: copies the database and saved settings to ./backup
+docker compose cp llmwiki:/home/llmwiki/data ./backup
 
-# Backup database
+# Python: stop the server, then
 cp llmwiki.db llmwiki.db.backup
-
-# Restart
-docker-compose up -d
 ```
 
 ### Reset (⚠️ Deletes all data)
 ```bash
+# Docker
+docker compose down -v
+
+# Python: stop the server, then
 rm llmwiki.db
-docker-compose restart
 ```
 
 ---
 
 ## 🚀 Production Deployment
 
-### AWS ECS
-```bash
-# Push image to ECR
-aws ecr create-repository --repository-name llmwiki
-docker tag llmwiki:latest <account>.dkr.ecr.<region>.amazonaws.com/llmwiki:latest
-docker push <account>.dkr.ecr.<region>.amazonaws.com/llmwiki:latest
+Use a server that runs Docker and keeps its volumes, and start it with `docker compose up -d`. Run a single copy of the server. SQLite isn't meant to be shared between several.
 
-# Deploy with CloudFormation or ECS console
-```
-
-### Google Cloud Run
-```bash
-gcloud builds submit --tag gcr.io/<project>/llmwiki
-gcloud run deploy llmwiki --image gcr.io/<project>/llmwiki \
-  --platform managed \
-  --region us-central1 \
-  --set-env-vars GEMINI_API_KEY=<key>,SECRET_KEY=<secret>
-```
-
-### Azure Container Instances
-```bash
-az acr build --registry <registry> --image llmwiki:latest .
-az container create --resource-group <group> \
-  --name llmwiki \
-  --image <registry>.azurecr.io/llmwiki:latest \
-  --ports 8000 \
-  --environment-variables GEMINI_API_KEY=<key>
-```
-
-### Kubernetes
-```bash
-# Create secret
-kubectl create secret generic llmwiki-secrets \
-  --from-literal=GEMINI_API_KEY=<key> \
-  --from-literal=SECRET_KEY=<secret>
-
-# Deploy
-kubectl apply -f - <<EOF
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: llmwiki
-spec:
-  replicas: 3
-  selector:
-    matchLabels:
-      app: llmwiki
-  template:
-    metadata:
-      labels:
-        app: llmwiki
-    spec:
-      containers:
-      - name: llmwiki
-        image: llmwiki:latest
-        ports:
-        - containerPort: 8000
-        envFrom:
-        - secretRef:
-            name: llmwiki-secrets
-        resources:
-          limits:
-            memory: "2Gi"
-            cpu: "1"
-EOF
-```
+Services that start fresh containers without a lasting disk, such as Google Cloud Run, lose the database on every restart.
 
 ---
 
-## 📈 Performance Optimization
+## 📈 Growing
 
-### For Small Teams (< 10 users)
-- SQLite database (default)
-- Single server instance
-- Docker Compose on modest hardware
-- Basic monitoring
-
-### For Growing Teams (10-100 users)
-- PostgreSQL database
-- Load balancer (nginx)
-- Multiple server instances
-- Monitoring + alerting
-- Automated backups
-
-### For Enterprise (100+ users)
-- PostgreSQL + replication
-- Kubernetes orchestration
-- CDN for static assets
-- Advanced monitoring (Prometheus, Grafana)
-- High availability setup
+LLMwiki suits one person or a small team. LLMwiki uses SQLite. PostgreSQL isn't supported yet: its driver isn't installed and it hasn't been tested. Run a single copy of the server. SQLite isn't meant to be shared between several.
 
 ---
 
@@ -580,26 +449,24 @@ EOF
 | [QUICKSTART.md](QUICKSTART.md) | 5-minute setup guide |
 | [DOCKER_GUIDE.md](DOCKER_GUIDE.md) | Comprehensive Docker instructions |
 | [API_REFERENCE.md](API_REFERENCE.md) | All API endpoints with examples |
-| [README_NEW.md](README_NEW.md) | Technical architecture overview |
+| [README.md](README.md) | Technical architecture overview |
 | [SQLITE_MIGRATION.md](SQLITE_MIGRATION.md) | Database schema & setup |
-| [CHANGES.md](CHANGES.md) | Detailed changelog |
-| [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) | Feature status tracking |
 
 ---
 
 ## ❓ FAQ
 
 **Q: Can I use PostgreSQL?**
-A: Yes! See [DOCKER_GUIDE.md](DOCKER_GUIDE.md) for PostgreSQL setup
+A: Not yet. LLMwiki uses SQLite. PostgreSQL isn't supported yet: its driver isn't installed and it hasn't been tested.
 
 **Q: How do I backup my data?**
-A: Copy llmwiki.db file or use docker volume commands
+A: See [Backup](#backup)
 
 **Q: Is it secure?**
 A: Uses JWT auth, bcrypt passwords, and project-scoped access control
 
 **Q: Can I run multiple instances?**
-A: Yes with PostgreSQL backend. SQLite doesn't support concurrent writes.
+A: No. Run a single copy of the server. SQLite isn't meant to be shared between several.
 
 **Q: How do I update to new versions?**
 A: Pull latest code, rebuild image, restart containers
@@ -612,9 +479,8 @@ A: Yes! All code is yours, deploy anywhere Docker runs
 ## 🤝 Contributing
 
 Found an issue? Have a feature idea?
-1. Check [CHANGES.md](CHANGES.md) for recent updates
-2. Review [API_REFERENCE.md](API_REFERENCE.md) for endpoint docs
-3. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for roadmap
+1. Review [API_REFERENCE.md](API_REFERENCE.md) for endpoint docs
+2. Open an issue on GitHub
 
 ---
 
@@ -622,7 +488,7 @@ Found an issue? Have a feature idea?
 
 **Having issues?**
 1. Check [DOCKER_GUIDE.md](DOCKER_GUIDE.md) troubleshooting section
-2. Review logs: `docker-compose logs -f`
+2. Review logs: `docker compose logs -f`
 3. Verify environment: Check .env file
 4. Test API: Visit http://localhost:8000/docs
 
@@ -635,7 +501,7 @@ Found an issue? Have a feature idea?
 
 ## 📜 License & Terms
 
-This project is provided as-is. See individual documentation files for details.
+Licensed under the [Apache License 2.0](LICENSE).
 
 ---
 

@@ -11,8 +11,8 @@ cd llmwiki
 # Build the image
 docker build -t llmwiki:latest .
 
-# Or use docker-compose (which builds automatically)
-docker-compose build
+# Or use docker compose (which builds automatically)
+docker compose build
 ```
 
 ### 2. Run with Docker Desktop
@@ -21,16 +21,16 @@ docker-compose build
 
 ```bash
 # Start services in background
-docker-compose up -d
+docker compose up -d
 
 # View logs
-docker-compose logs -f
+docker compose logs -f
 
 # Stop services
-docker-compose down
+docker compose down
 
-# Stop and remove volumes
-docker-compose down -v
+# Stop and delete all data
+docker compose down -v
 ```
 
 #### Option B: Using Docker CLI Directly
@@ -39,10 +39,8 @@ docker-compose down -v
 # Run the image
 docker run -d \
   --name llmwiki \
-  -p 8000:8000 \
-  -e GEMINI_API_KEY=your-api-key-here \
-  -e SECRET_KEY=your-secret-key \
-  -v $(pwd)/llmwiki.db:/app/llmwiki.db \
+  -p 127.0.0.1:8000:8000 \
+  -v llmwiki_data:/home/llmwiki/data \
   llmwiki:latest
 
 # View logs
@@ -55,27 +53,18 @@ docker stop llmwiki
 docker rm llmwiki
 ```
 
-### 3. Environment Variables
+### 3. Settings
 
-Create a `.env` file in the project root:
+No `.env` file is needed. Add your Gemini key in the app's Settings, and the server creates its own `SECRET_KEY`. Both are kept in the data volume.
+
+To set them yourself, or to change the port, copy `.env.example` to `.env`:
 
 ```env
-# Required: Google Gemini API Key
-GEMINI_API_KEY=AIzaSy_your_actual_api_key_here
-
-# Required: Secret key for JWT tokens (change this in production!)
-SECRET_KEY=your-super-secret-jwt-key-minimum-32-characters
-
-# Optional: Database URL (default: SQLite)
-# DATABASE_URL=sqlite:///./llmwiki.db
-# For PostgreSQL (if using docker-compose with postgres service):
-# DATABASE_URL=postgresql://llmwiki:password@postgres:5432/llmwiki
-
-# Optional: Logging level
-LOG_LEVEL=info
+GEMINI_API_KEY=your-api-key-here
+LLMWIKI_PORT=8001
 ```
 
-Docker Compose will automatically load this `.env` file.
+Docker Compose reads this file automatically. A key in `.env` is used instead of one saved in the app.
 
 ### 4. Access the Application
 
@@ -86,55 +75,20 @@ Open your browser:
 
 ### 5. First-Time Setup
 
-1. Register a new account at the login screen
+1. Register an account. The first one becomes the owner and controls the Gemini key
 2. Create your first project
 3. Configure Gemini API key in settings
 4. Upload documents and start compiling your wiki!
 
-## Docker Compose File Explanation
+## What the Compose File Does
 
-The `docker-compose.yml` includes:
+- **Runs one service**, `llmwiki`, as an ordinary user rather than root
+- **Keeps your data** in the `llmwiki_data` volume: the database and saved settings
+- **Accepts connections from this computer only**. Remove `127.0.0.1:` from the port line to open it to your network
+- **Checks health** every 30 seconds through `/api/health`
+- **Restarts** the container if it stops, and limits its CPU, memory and logs
 
-- **llmwiki service**: Main FastAPI application
-- **Volume mounts**: 
-  - `llmwiki.db`: SQLite database persistence
-  - `wiki/`: Wiki pages storage
-  - `raw/`: Raw documents storage
-- **Port mapping**: 8000:8000 (frontend and API)
-- **Health checks**: Automatic container monitoring
-- **Restart policy**: Auto-restart if container crashes
-- **Resource limits**: CPU and memory constraints (optional)
-- **Logging**: Docker JSON logging driver
-
-## Database Options
-
-### SQLite (Default - Development/Testing)
-Included by default, no extra setup needed. Database file persists in volume.
-
-```yaml
-# In docker-compose.yml
-DATABASE_URL=sqlite:///./llmwiki.db
-```
-
-### PostgreSQL (Production - Optional)
-
-Uncomment the postgres service in `docker-compose.yml`:
-
-```yaml
-postgres:
-  image: postgres:15-alpine
-  environment:
-    - POSTGRES_DB=llmwiki
-    - POSTGRES_USER=llmwiki
-    - POSTGRES_PASSWORD=your-secure-password
-  volumes:
-    - llmwiki_data:/var/lib/postgresql/data
-```
-
-Update DATABASE_URL in `.env`:
-```env
-DATABASE_URL=postgresql://llmwiki:password@postgres:5432/llmwiki
-```
+LLMwiki uses SQLite. PostgreSQL isn't supported yet: its driver isn't installed and it hasn't been tested.
 
 ## Useful Docker Commands
 
@@ -147,16 +101,16 @@ docker ps
 docker ps -a
 
 # View container logs
-docker logs llmwiki
-docker logs llmwiki -f  # Follow logs
-docker logs llmwiki -n 50  # Last 50 lines
+docker compose logs llmwiki
+docker compose logs llmwiki -f  # Follow logs
+docker compose logs llmwiki -n 50  # Last 50 lines
 
 # Execute command in running container
-docker exec -it llmwiki bash
-docker exec llmwiki python -c "import sys; print(sys.version)"
+docker compose exec llmwiki bash
+docker compose exec llmwiki python -c "import sys; print(sys.version)"
 
 # Inspect container details
-docker inspect llmwiki
+docker compose ps llmwiki
 ```
 
 ### Image Management
@@ -177,30 +131,28 @@ docker push myregistry/llmwiki:v1.0
 ### Docker Compose Commands
 ```bash
 # Start services
-docker-compose up
-docker-compose up -d  # Background mode
+docker compose up
+docker compose up -d  # Background mode
 
 # Stop services
-docker-compose stop
+docker compose stop
 
 # Start stopped services
-docker-compose start
+docker compose start
 
 # Restart services
-docker-compose restart
+docker compose restart
 
 # Remove stopped services
-docker-compose rm
+docker compose rm
 
 # View logs
-docker-compose logs
-docker-compose logs -f llmwiki
+docker compose logs
+docker compose logs -f llmwiki
 
 # Execute command in running service
-docker-compose exec llmwiki bash
+docker compose exec llmwiki bash
 
-# Scale services (if needed)
-docker-compose up -d --scale llmwiki=3
 ```
 
 ## Troubleshooting
@@ -208,13 +160,13 @@ docker-compose up -d --scale llmwiki=3
 ### Container won't start
 ```bash
 # Check logs
-docker logs llmwiki
+docker compose logs llmwiki
 
 # Common issues:
 # 1. Port 8000 already in use
-#    - Change port: docker run -p 8001:8000
+#    - Set LLMWIKI_PORT=8001 in .env
 # 2. API key not set
-#    - Add: -e GEMINI_API_KEY=your-key
+#    - Add it in the app's Settings
 # 3. Database permission issues
 #    - Check volume permissions
 ```
@@ -222,19 +174,13 @@ docker logs llmwiki
 ### Database connection errors
 ```bash
 # Verify database file exists
-docker exec llmwiki ls -la /app/llmwiki.db
-
-# Check database integrity
-docker exec llmwiki sqlite3 /app/llmwiki.db ".tables"
+docker compose exec llmwiki ls -la /home/llmwiki/data
 ```
 
 ### Permission denied errors
 ```bash
-# Fix file permissions on host
-chmod 777 llmwiki.db
-
-# Rebuild image with correct user
-docker-compose build --no-cache
+docker compose exec -u root llmwiki chown -R llmwiki /home/llmwiki/data
+docker compose restart
 ```
 
 ### Memory/CPU issues
@@ -249,30 +195,10 @@ deploy:
 
 ## Production Deployment
 
-### 1. Use a Production Database
-Switch from SQLite to PostgreSQL (see Database Options above)
-
-### 2. Update Secrets
-```env
-SECRET_KEY=generate-a-strong-random-key-here
-# Use: python -c "import secrets; print(secrets.token_urlsafe(32))"
-```
-
-### 3. Use Docker Secrets (Swarm) or Kubernetes Secrets
-```bash
-# Docker Swarm
-echo "your-secret-key" | docker secret create jwt_secret -
-
-# Then reference in docker-compose.yml
-secrets:
-  jwt_secret:
-    external: true
-```
-
-### 4. Set up Reverse Proxy (nginx)
+### 1. Set up a Reverse Proxy (nginx)
 ```nginx
 upstream llmwiki {
-    server llmwiki:8000;
+    server 127.0.0.1:8000;
 }
 
 server {
@@ -289,7 +215,7 @@ server {
 }
 ```
 
-### 5. Enable HTTPS with Let's Encrypt
+### 2. Enable HTTPS with Let's Encrypt
 ```bash
 # Using Certbot in Docker
 docker run --rm -it \
@@ -300,43 +226,11 @@ docker run --rm -it \
   -d yourdomain.com
 ```
 
-### 6. Docker Swarm Deployment
-```bash
-# Initialize swarm
-docker swarm init
+Run a single copy of the server. SQLite isn't meant to be shared between several.
 
-# Deploy stack
-docker stack deploy -c docker-compose.yml llmwiki
+## Development
 
-# Monitor stack
-docker stack services llmwiki
-
-# Remove stack
-docker stack rm llmwiki
-```
-
-## Development with Docker
-
-### Live Code Reload
-Uncomment the volume mount in `docker-compose.yml`:
-```yaml
-volumes:
-  - .:/app  # Live reload during development
-```
-
-### Run Tests
-```bash
-docker-compose exec llmwiki python -m pytest
-```
-
-### Debug Mode
-```bash
-docker run -it \
-  -p 8000:8000 \
-  -e DEBUG=True \
-  -v $(pwd):/app \
-  llmwiki:latest python -m pdb server.py
-```
+Run the server and tests with Python instead; see the [README](README.md).
 
 ## Security Considerations
 
@@ -359,7 +253,6 @@ docker run -it \
 
 5. **Scan images for vulnerabilities**
    ```bash
-   docker scan llmwiki:latest
    trivy image llmwiki:latest
    ```
 
@@ -368,7 +261,7 @@ docker run -it \
 ### Docker Stats
 ```bash
 # Monitor resource usage
-docker stats llmwiki
+docker compose stats llmwiki
 
 # Monitor network
 docker stats --no-stream
@@ -377,42 +270,35 @@ docker stats --no-stream
 ### Logging
 ```bash
 # View all logs
-docker-compose logs
+docker compose logs
 
 # Filter by service
-docker-compose logs llmwiki
+docker compose logs llmwiki
 
 # Last 100 lines
-docker-compose logs --tail=100
+docker compose logs --tail=100
 
 # Follow in real-time
-docker-compose logs -f
+docker compose logs -f
 
 # Timestamp format
-docker-compose logs --timestamps
+docker compose logs --timestamps
 ```
 
 ## Backup and Recovery
 
 ### Backup Database
 ```bash
-# Stop container (optional, DB is accessible while running)
-docker-compose stop llmwiki
-
-# Copy database
-docker cp llmwiki:/app/llmwiki.db ./backup/llmwiki-$(date +%Y%m%d-%H%M%S).db
-
-# Restart
-docker-compose start llmwiki
+# Docker: copies the database and saved settings to ./backup
+docker compose cp llmwiki:/home/llmwiki/data ./backup
 ```
 
 ### Restore Database
 ```bash
-# Copy backup back
-docker cp ./backup/llmwiki-backup.db llmwiki:/app/llmwiki.db
-
-# Restart to apply
-docker-compose restart llmwiki
+# Docker
+docker compose cp ./backup/llmwiki.db llmwiki:/home/llmwiki/data/llmwiki.db
+docker compose exec -u root llmwiki chown -R llmwiki /home/llmwiki/data
+docker compose restart
 ```
 
 ## Resources

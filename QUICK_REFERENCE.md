@@ -13,16 +13,16 @@ cp .env.example .env
 nano .env  # Add GEMINI_API_KEY
 
 # 2. Start
-docker-compose up -d
+docker compose up -d
 
 # 3. Access
 open http://localhost:8000
 
 # 4. Logs
-docker-compose logs -f
+docker compose logs -f
 
 # 5. Stop
-docker-compose down
+docker compose down
 ```
 
 ### Python Native
@@ -48,8 +48,7 @@ open http://localhost:8000
 ### .env File
 ```env
 GEMINI_API_KEY=your-api-key-here
-SECRET_KEY=random-32-character-string
-DATABASE_URL=sqlite:///./llmwiki.db
+# SECRET_KEY is created for you if you leave it out
 ```
 
 ### Generate Strong SECRET_KEY
@@ -151,40 +150,40 @@ curl -X POST http://localhost:8000/api/projects/1/query \
 ### Management
 ```bash
 # View logs
-docker-compose logs -f
+docker compose logs -f
 
 # Check status
-docker-compose ps
+docker compose ps
 
 # Restart services
-docker-compose restart
+docker compose restart
 
 # Stop services
-docker-compose stop
+docker compose stop
 
 # Start services
-docker-compose start
+docker compose start
 
 # Remove services
-docker-compose down
+docker compose down
 
-# Remove with volumes
-docker-compose down -v
+# Remove everything, including your data
+docker compose down -v
 ```
 
 ### Debugging
 ```bash
 # Shell into container
-docker-compose exec llmwiki bash
+docker compose exec llmwiki bash
 
 # Check database
-docker exec llmwiki sqlite3 /app/llmwiki.db ".tables"
+docker compose exec llmwiki ls -la /home/llmwiki/data
 
 # View specific logs
-docker logs llmwiki -f --tail 100
+docker compose logs -f --tail 100
 
 # Check health
-docker inspect llmwiki | grep -A 5 Health
+docker compose ps
 ```
 
 ---
@@ -212,16 +211,24 @@ SELECT id, name, owner_id FROM projects;
 .quit
 ```
 
-### Backup & Restore
+### Backup
 ```bash
-# Backup
+# Docker: copies the database and saved settings to ./backup
+docker compose cp llmwiki:/home/llmwiki/data ./backup
+
+# Python: stop the server, then
 cp llmwiki.db llmwiki.db.backup
+```
 
-# Restore
+### Restore
+```bash
+# Docker
+docker compose cp ./backup/llmwiki.db llmwiki:/home/llmwiki/data/llmwiki.db
+docker compose exec -u root llmwiki chown -R llmwiki /home/llmwiki/data
+docker compose restart
+
+# Python: stop the server, then
 cp llmwiki.db.backup llmwiki.db
-
-# Reload
-docker-compose restart llmwiki
 ```
 
 ---
@@ -233,7 +240,7 @@ docker-compose restart llmwiki
 - ✅ Use strong `SECRET_KEY` (32+ chars)
 - ✅ Keep `GEMINI_API_KEY` secret
 - ✅ Use HTTPS in production
-- ✅ Enable CORS selectively
+- ✅ Leave `CORS_ORIGINS` empty unless another website needs the API
 - ✅ Rotate secrets regularly
 - ✅ Monitor access logs
 
@@ -243,11 +250,11 @@ docker-compose restart llmwiki
 
 | Issue | Fix |
 |-------|-----|
-| Port 8000 in use | Change port in docker-compose.yml |
+| Port 8000 in use | Set LLMWIKI_PORT in .env |
 | API key error | Check .env has GEMINI_API_KEY set |
-| Container won't start | Run `docker-compose logs` to see error |
+| Container won't start | Run `docker compose logs` to see error |
 | Database locked | Stop all instances, restart |
-| Permission denied | Check file permissions: `chmod 644 llmwiki.db` |
+| Permission denied | The account running the server must own `llmwiki.db` |
 | Token expired | Login again to get new token |
 
 ---
@@ -258,7 +265,7 @@ docker-compose restart llmwiki
 - **INSTALL.md** - Full installation
 - **DOCKER_GUIDE.md** - Docker setup
 - **API_REFERENCE.md** - All endpoints
-- **README_NEW.md** - Architecture
+- **README.md** - Overview and architecture
 - **DEPLOYMENT_CHECKLIST.md** - Launch checklist
 
 ---
@@ -277,7 +284,7 @@ docker-compose restart llmwiki
 ### Upload and Ingest Document
 ```
 1. Click "Add" in RAW SOURCES panel
-2. Select PDF, TXT, or MD file
+2. Select a PDF, Word, TXT or MD file
 3. File uploads to your project
 4. Click file in list
 5. Click "Compile Into Wiki"
@@ -296,7 +303,7 @@ docker-compose restart llmwiki
 ### Share Project with Team
 ```
 1. Click "Share Project" button
-2. Enter team member email
+2. Enter their username
 3. Select permission level
 4. Click "Share"
 5. Team member gets access
@@ -326,37 +333,11 @@ docker-compose restart llmwiki
 
 ---
 
-## ⏱️ Performance Baseline
-
-- Login: < 100ms
-- Create project: < 50ms
-- List projects: < 50ms
-- Upload document: < 5 seconds
-- Ingest (5MB PDF): 10-30 seconds
-- Query wiki: 5-15 seconds
-- Graph generation: < 10 seconds
-
----
-
-## 📊 Resource Usage
-
-**Typical Usage:**
-- Memory: 300 MB
-- CPU: < 20%
-- Disk: 100 MB base + data
-
-**During Heavy Operations:**
-- Memory: 1-2 GB
-- CPU: 50-80%
-- Disk: varies with docs
-
----
-
 ## 🚀 Deployment Checklist (Short Version)
 
 - [ ] .env configured with secrets
 - [ ] Docker image builds: `docker build -t llmwiki .`
-- [ ] Container starts: `docker-compose up -d`
+- [ ] Container starts: `docker compose up -d`
 - [ ] API responds: `curl http://localhost:8000/api/health`
 - [ ] Frontend loads: http://localhost:8000
 - [ ] Can register account
@@ -384,7 +365,7 @@ docker-compose restart llmwiki
 | Full install | INSTALL.md |
 | Docker help | DOCKER_GUIDE.md |
 | API details | API_REFERENCE.md |
-| System design | README_NEW.md |
+| System design | README.md |
 | Deployment | DEPLOYMENT_CHECKLIST.md |
 
 ---
@@ -394,11 +375,11 @@ docker-compose restart llmwiki
 ```
 0:00 - Copy .env.example to .env
 1:00 - Add Gemini API key to .env  
-2:00 - docker-compose up -d
+2:00 - docker compose up -d
 3:00 - Open http://localhost:8000
 4:00 - Register account
 5:00 - Create project "My Wiki"
-6:00 - Get API key from settings
+6:00 - Check your API key in Settings
 7:00 - Upload a PDF
 8:00 - Click "Compile Into Wiki"
 9:00 - See new wiki pages!

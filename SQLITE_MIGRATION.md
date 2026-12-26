@@ -1,8 +1,8 @@
-# SQLite Migration & Multi-Project Setup Guide
+# Database and Projects
 
 ## Overview
 
-Your LLMwiki application has been successfully migrated from file-based storage to **SQLite database** with support for:
+LLMwiki keeps everything in a **SQLite database**, with support for:
 
 ✅ **Multi-User Support** - User registration and authentication with JWT tokens  
 ✅ **Multi-Project Support** - Each user can create and manage multiple wiki projects  
@@ -12,7 +12,7 @@ Your LLMwiki application has been successfully migrated from file-based storage 
 
 ---
 
-## Architecture Changes
+## Architecture
 
 ### Database Models
 
@@ -55,13 +55,13 @@ Your LLMwiki application has been successfully migrated from file-based storage 
 
 ### Database Storage
 
-- **File**: `llmwiki.db` (created automatically in project root)
+- **File**: `llmwiki.db` in the project folder, or in the `llmwiki_data` volume with Docker
 - **Type**: SQLite 3
 - **Auto-Initialize**: Yes (on app startup)
 
 ---
 
-## New Endpoints
+## Endpoints
 
 ### Authentication
 
@@ -145,11 +145,11 @@ POST /api/projects/{project_id}/files/raw/upload
 → Upload raw document to project
 
 POST /api/projects/{project_id}/ingest
-{ "filename": "source.pdf", "model": "gemini-flash-lite-latest" }
+{ "filename": "source.pdf", "model": "gemini-3.5-flash-lite" }
 → Ingest raw doc into wiki
 
 POST /api/projects/{project_id}/query
-{ "question": "What is...", "model": "gemini-flash-lite-latest" }
+{ "question": "What is...", "model": "gemini-3.5-flash-lite" }
 → Query the wiki
 
 POST /api/projects/{project_id}/query/save
@@ -157,7 +157,7 @@ POST /api/projects/{project_id}/query/save
 → Save query result as page
 
 POST /api/projects/{project_id}/lint
-{ "model": "gemini-flash-lite-latest" }
+{ "model": "gemini-3.5-flash-lite" }
 → Audit wiki for issues
 
 GET /api/projects/{project_id}/graph
@@ -225,7 +225,7 @@ const ingestRes = await fetch(`/api/projects/${projectId}/ingest`, {
   headers,
   body: JSON.stringify({
     filename: 'document.pdf',
-    model: 'gemini-flash-lite-latest'
+    model: 'gemini-3.5-flash-lite'
   })
 });
 const result = await ingestRes.json();
@@ -240,7 +240,7 @@ const queryRes = await fetch(`/api/projects/${projectId}/query`, {
   headers,
   body: JSON.stringify({
     question: 'What are the key concepts?',
-    model: 'gemini-flash-lite-latest'
+    model: 'gemini-3.5-flash-lite'
   })
 });
 
@@ -281,43 +281,15 @@ const shareRes = await fetch(`/api/projects/${projectId}/share`, {
 
 ---
 
-## Frontend Updates Needed
-
-Your frontend (`app.js`, `index.html`) needs updates to:
-
-1. **Add Auth UI**
-   - Login/Register forms
-   - Token storage/retrieval
-   - Logout button
-
-2. **Add Project UI**
-   - Project dashboard/list
-   - Create new project modal
-   - Project selector dropdown
-   - Share project dialog
-
-3. **Update API Calls**
-   - Include `Authorization` header on all requests
-   - Update URLs to include `project_id`
-   - Example: `/api/files/wiki` → `/api/projects/{projectId}/files/wiki`
-
-4. **Persist Token**
-   - Store JWT in localStorage
-   - Retrieve on page load
-   - Set Authorization header globally
-
----
-
 ## Environment Variables
 
 Add to `.env` file:
 
 ```env
 GEMINI_API_KEY=your-gemini-api-key
-SECRET_KEY=your-secret-key-change-in-production
 ```
 
-The `SECRET_KEY` is used for JWT signing. Change in production!
+The server creates its own `SECRET_KEY`, which signs logins, and saves it here.
 
 ---
 
@@ -347,33 +319,6 @@ The old file-based wiki and raw documents are NOT automatically migrated. To mig
 4. **Manually review** existing wiki pages and re-create them in the database
 
 This ensures data integrity and allows you to restructure as needed.
-
----
-
-## Backward Compatibility
-
-The following endpoints remain **unchanged**:
-
-```
-GET /api/config
-POST /api/config
-GET / (HTML)
-GET /styles.css
-GET /app.js
-```
-
-All other endpoints have been refactored for multi-project support and now require authentication + project_id.
-
----
-
-## Next Steps
-
-1. ✅ **Database initialized** - SQLite is set up
-2. ✅ **Authentication ready** - Register/login working
-3. ✅ **Project management** - Create/manage projects
-4. ⏳ **Frontend updates** - Update HTML/JS for new UI flows
-5. ⏳ **Data migration** - Move existing wiki content to new system
-6. ⏳ **Testing** - Test all workflows end-to-end
 
 ---
 

@@ -22,10 +22,10 @@
 3. **Start the Application**
    ```powershell
    # Build and start services
-   docker-compose up -d
+   docker compose up -d
    
    # View logs
-   docker-compose logs -f
+   docker compose logs -f
    ```
 
 4. **Access the App**
@@ -37,7 +37,7 @@
 
 5. **Stop the App**
    ```powershell
-   docker-compose down
+   docker compose down
    ```
 
 ### For macOS/Linux
@@ -50,7 +50,7 @@ Replace `Copy-Item` with `cp` in step 2, rest is the same.
 
 ### Prerequisites
 
-- Python 3.9+
+- Python 3.11+
 - Docker & Docker Compose (optional, for containerized deployment)
 - Google Gemini API key (free tier available at https://ai.google.dev/)
 
@@ -95,13 +95,13 @@ cp .env.example .env
 nano .env
 
 # Start with docker-compose
-docker-compose up -d
+docker compose up -d
 
 # View logs
-docker-compose logs -f
+docker compose logs -f
 
 # Stop
-docker-compose down
+docker compose down
 ```
 
 ---
@@ -211,20 +211,15 @@ llmwiki/
 ├── .dockerignore          # Files to exclude from Docker
 │
 ├── llmwiki.db            # SQLite database (auto-created)
-├── wiki/                 # Wiki markdown files
-├── raw/                  # Raw documents
 │
 ├── .env.example          # Environment template
 ├── .env                  # Environment (create from example)
 │
 └── Documentation/
-    ├── README.md         # Main documentation
-    ├── README_NEW.md     # Updated project overview
+    ├── README.md         # Overview
     ├── API_REFERENCE.md  # API endpoint documentation
     ├── DOCKER_GUIDE.md   # Docker setup guide
-    ├── SQLITE_MIGRATION.md
-    ├── CHANGES.md
-    └── IMPLEMENTATION_STATUS.md
+    └── SQLITE_MIGRATION.md
 ```
 
 ---
@@ -352,8 +347,8 @@ curl -X POST http://localhost:8000/api/projects \
 # Stop all running instances and restart
 
 # Docker:
-docker-compose down
-docker-compose up -d
+docker compose down
+docker compose up -d
 ```
 
 ### API Key Not Configured
@@ -364,19 +359,7 @@ docker-compose up -d
 ### Token Expired
 - Tokens expire after 30 minutes
 - Login again to get new token
-- Change ACCESS_TOKEN_EXPIRE_MINUTES in server.py if needed
-
-### Docker Permission Issues
-```bash
-# Fix database file permissions
-chmod 777 llmwiki.db
-
-# Rebuild image
-docker-compose build --no-cache
-
-# Restart
-docker-compose up -d
-```
+- Change ACCESS_TOKEN_EXPIRE_MINUTES in auth.py if needed
 
 ---
 
@@ -400,49 +383,36 @@ SELECT * FROM projects;
 
 ### Backup Database
 ```bash
-# Stop server first
-docker-compose stop
+# Docker: copies the database and saved settings to ./backup
+docker compose cp llmwiki:/home/llmwiki/data ./backup
 
-# Copy database
+# Python: stop the server, then
 cp llmwiki.db llmwiki.db.backup
-
-# Restart
-docker-compose start
 ```
 
 ### Reset Database
-```bash
-# WARNING: Deletes all data!
-rm llmwiki.db
 
-# Database will be recreated on next run
-docker-compose restart
+**This deletes all data.**
+```bash
+# Docker
+docker compose down -v
+
+# Python: stop the server, then
+rm llmwiki.db
 ```
 
 ---
 
 ## 🔒 Security Checklist
 
-- [ ] Changed SECRET_KEY in .env (use `python -c "import secrets; print(secrets.token_urlsafe(32))"`)
+- [ ] Created the first account yourself (it becomes the owner)
 - [ ] Set secure GEMINI_API_KEY (never commit to git)
 - [ ] Added .env to .gitignore
 - [ ] Enabled HTTPS for production (use nginx reverse proxy)
-- [ ] Set strong database password if using PostgreSQL
-- [ ] Configured CORS appropriately
-- [ ] Reviewed and limited file upload sizes
+- [ ] Left CORS_ORIGINS empty unless another website needs the API
+- [ ] Limited upload sizes in the reverse proxy (the app has no limit)
 - [ ] Set up automated backups
 - [ ] Enabled firewall and restrict access
-
----
-
-## 📈 Performance Tips
-
-- Use PostgreSQL for production instead of SQLite
-- Enable caching for frequently accessed pages
-- Set up CDN for static files
-- Monitor database query performance
-- Use connection pooling for databases
-- Consider load balancing for multiple servers
 
 ---
 
@@ -455,10 +425,6 @@ docker-compose restart
    # Install Docker
    curl -fsSL https://get.docker.com -o get-docker.sh
    sudo sh get-docker.sh
-   
-   # Install Docker Compose
-   sudo curl -L "https://github.com/docker/compose/releases/latest/download/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
-   sudo chmod +x /usr/local/bin/docker-compose
    ```
 
 2. **Deploy Application**
@@ -472,7 +438,7 @@ docker-compose restart
    nano .env  # Configure production settings
    
    # Start services
-   docker-compose up -d
+   docker compose up -d
    
    # Setup SSL with nginx (optional but recommended)
    sudo apt install nginx
@@ -482,7 +448,7 @@ docker-compose restart
 3. **Monitor**
    ```bash
    # View logs
-   docker-compose logs -f
+   docker compose logs -f
    
    # Check health
    curl http://localhost:8000/api/health
@@ -506,13 +472,13 @@ docker-compose restart
 ## ❓ FAQ
 
 **Q: Can I use PostgreSQL instead of SQLite?**
-A: Yes! Change DATABASE_URL in .env and uncomment postgres service in docker-compose.yml
+A: Not yet. LLMwiki uses SQLite. PostgreSQL isn't supported yet: its driver isn't installed and it hasn't been tested.
 
 **Q: How do I backup my data?**
-A: Stop services, copy llmwiki.db file, restart. Or use docker volume commands.
+A: See [Backup Database](#backup-database).
 
 **Q: Can I run multiple instances?**
-A: Yes, with PostgreSQL as backend. SQLite doesn't support concurrent writes.
+A: No. Run a single copy of the server. SQLite isn't meant to be shared between several.
 
 **Q: How do I upgrade?**
 A: Pull latest code, update dependencies, restart services.
@@ -527,8 +493,8 @@ A: Not yet. You can query the database directly using sqlite3.
 For issues, questions, or feature requests:
 1. Check the documentation files
 2. Review API_REFERENCE.md for endpoint details
-3. Check logs: `docker-compose logs`
-4. See TROUBLESHOOTING section above
+3. Check logs: `docker compose logs`
+4. See the Troubleshooting section above
 
 ---
 

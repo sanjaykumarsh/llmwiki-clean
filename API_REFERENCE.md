@@ -4,7 +4,7 @@
 `http://localhost:8000`
 
 ## Authentication
-All endpoints except `/api/config` require:
+All endpoints except register, login and `/api/health` require:
 ```
 Authorization: Bearer <JWT_TOKEN>
 Content-Type: application/json
@@ -186,12 +186,13 @@ Auth: Required (member of project)
 
 ---
 
-## Configuration (No Auth Required)
+## Configuration
 
 ### Get Config
 ```
 GET /api/config
 Returns: { "api_key_configured": bool, "masked_key": "str", "default_model": "str" }
+Auth: Required (only the owner account sees the last 4 characters of the key)
 ```
 
 ### Set Config
@@ -199,6 +200,14 @@ Returns: { "api_key_configured": bool, "masked_key": "str", "default_model": "st
 POST /api/config
 Body: { "api_key": "str" }
 Returns: { "status": "success", "message": "str" }
+Auth: Required (owner account only: the first account created)
+```
+
+### Health
+```
+GET /api/health
+Returns: { "status": "ok" }
+Auth: None
 ```
 
 ---
@@ -289,7 +298,7 @@ Content-Type: application/json
 
 {
   "question": "What are transformers?",
-  "model": "gemini-flash-lite-latest"
+  "model": "gemini-3.5-flash-lite"
 }
 ```
 
@@ -316,11 +325,11 @@ Content-Type: application/json
 ### File Uploads
 - Use `FormData` for file uploads
 - Don't set `Content-Type` header (browser will set multipart/form-data)
-- Max file size: Depends on server config (default unlimited)
+- PDF, Word (`.docx`) and text files are read; there is no size limit
 
 ### Models
-- Default: `gemini-flash-lite-latest`
-- Available: Any Google Generative AI model (e.g., `gemini-1.5-pro`)
+- Default: `gemini-3.5-flash-lite`
+- Available: any Gemini text model (e.g., `gemini-3.8-flash`)
 
 ### Response Format
 - All responses are JSON (except static files)
@@ -361,12 +370,4 @@ app.state.limiter = limiter
 ---
 
 ## CORS
-Configured to allow all origins for development. Restrict in production:
-```python
-CORSMiddleware(
-    allow_origins=["https://yourdomain.com"],
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE"],
-    allow_headers=["Authorization", "Content-Type"]
-)
-```
+Other websites get no access by default. To allow some, list them in `CORS_ORIGINS`, separated by commas.
