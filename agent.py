@@ -724,6 +724,7 @@ Tasks:
 2. Identify which concepts or entities are discussed. For each:
    - Decide whether to CREATE a new concept/entity page (if it doesn't exist) or UPDATE an existing page (if it exists in the list above).
    - When you UPDATE a page, keep every fact, citation and link it already has and add the new information. If the new source disagrees, keep both claims and point out the contradiction.
+   - If an existing page already cites `{source_filename}`, this may be a newer version of that source. Correct the facts cited to it that have changed, and leave facts from other sources alone.
    - Draw information from this new source and synthesize it. Integrate the data. Cite using `(source: {source_filename})`.
    - Maintain Obsidian format (brackets `[[concept-link]]`, lowercase-hyphen names, etc.).
 3. Formulate updates for `wiki/index.md` (add the source and new concepts).

@@ -104,6 +104,23 @@ class ApiTests(unittest.TestCase):
     def me(self, headers):
         return self.client.get("/api/auth/me", headers=headers).status_code
 
+    def test_changed_document_replaces_the_earlier_upload(self):
+        account = self.client.post("/api/auth/register", json={
+            "username": "uploader", "email": "uploader@example.com", "password": "made-up-pass"}).json()
+        headers = {"Authorization": f"Bearer {account['access_token']}"}
+        project = self.client.post("/api/projects", json={"name": "p"}, headers=headers).json()["id"]
+        base = f"/api/projects/{project}"
+        for name, text in [("a.txt", "old"), ("b.txt", "other"), ("a.txt", "changed")]:
+            self.client.post(f"{base}/files/raw/upload", files={"file": (name, text)}, headers=headers)
+
+        listed = self.client.get(f"{base}/files/raw", headers=headers).json()
+        self.assertEqual(sorted((d["name"], d["size"]) for d in listed), [("a.txt", 7), ("b.txt", 5)])
+
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "k"}), \
+                mock.patch.object(server.agent, "run_ingest_from_content", return_value={}) as build:
+            self.client.post(f"{base}/ingest", json={"filename": "a.txt"}, headers=headers)
+        self.assertEqual(build.call_args.kwargs["source_content"], "changed")
+
     def test_health_check_needs_no_sign_in(self):
         self.assertEqual(self.client.get("/api/health").json(), {"status": "ok"})
 

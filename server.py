@@ -524,7 +524,11 @@ def list_raw_files(
     if not has_access:
         raise HTTPException(status_code=403, detail="Access denied")
     
-    documents = db.query(RawDocument).filter(RawDocument.project_id == project_id).all()
+    # A document uploaded again under the same name is listed once, as the newest version
+    documents = {
+        doc.filename: doc
+        for doc in db.query(RawDocument).filter(RawDocument.project_id == project_id).order_by(RawDocument.id)
+    }.values()
     return [
         {
             "id": doc.id,
@@ -801,7 +805,7 @@ def ingest_file(
         raw_doc = db.query(RawDocument).filter(
             RawDocument.project_id == project_id,
             RawDocument.filename == req.filename
-        ).first()
+        ).order_by(RawDocument.id.desc()).first()
         
         if not raw_doc:
             raise FileNotFoundError(f"Raw document {req.filename} not found")
