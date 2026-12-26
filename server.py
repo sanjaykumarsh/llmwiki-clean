@@ -868,25 +868,17 @@ def save_query_page(
         raise HTTPException(status_code=403, detail="You don't have write access")
     
     try:
-        page = db.query(WikiPage).filter(
-            WikiPage.project_id == project_id,
-            WikiPage.filename == req.filename
-        ).first()
-        
-        if page:
-            page.content = req.content.strip() + "\n"
-            page.title = req.title
-        else:
-            page = WikiPage(
-                project_id=project_id,
-                filename=req.filename,
-                title=req.title,
-                content=req.content.strip() + "\n"
-            )
-            db.add(page)
-        
+        # An answer gets its own page: it must never replace an existing one
+        taken = {name for (name,) in db.query(WikiPage.filename).filter(WikiPage.project_id == project_id)}
+        filename = agent.unused_filename(req.filename, taken)
+        db.add(WikiPage(
+            project_id=project_id,
+            filename=filename,
+            title=req.title,
+            content=req.content.strip() + "\n"
+        ))
         db.commit()
-        return {"status": "success", "filename": req.filename}
+        return {"status": "success", "filename": filename}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

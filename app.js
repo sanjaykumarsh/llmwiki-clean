@@ -1312,9 +1312,9 @@ document.addEventListener("DOMContentLoaded", () => {
             const data = await res.json();
             if (res.ok) {
                 elements.savePageCard.classList.add("hidden");
-                appendChatMessage("System", `Compounding page saved successfully! Opening [[${escapeHtml(page.filename.replace('.md', ''))}]]`, "agent-msg");
+                appendChatMessage("System", `Compounding page saved successfully! Opening [[${escapeHtml(data.filename.replace('.md', ''))}]]`, "agent-msg");
                 fetchWikiPages();
-                viewWikiPage(page.filename);
+                viewWikiPage(data.filename);
                 state.draftedPage = null;
             } else {
                 alert(`Failed to save compounding page: ${formatApiError(data.detail, "Unknown error")}`);
