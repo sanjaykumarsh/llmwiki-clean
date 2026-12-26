@@ -1,15 +1,16 @@
 import os
 from datetime import datetime, timedelta
 from typing import Optional
-from jose import JWTError, jwt
+import jwt
 from pydantic import BaseModel
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+import settings
 from database import SessionLocal, User
 import database as db
 
 # JWT Configuration
-SECRET_KEY = os.environ.get("SECRET_KEY", "your-secret-key-change-in-production")
+SECRET_KEY = settings.resolve_secret_key()
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
@@ -74,7 +75,7 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
         if username is None:
             raise credential_exception
         token_data = TokenData(username=username)
-    except JWTError:
+    except jwt.PyJWTError:
         raise credential_exception
     
     db_session = SessionLocal()
@@ -85,6 +86,12 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
         raise credential_exception
     
     return user
+
+
+def is_owner_account(user: User, db) -> bool:
+    """The first account created runs this server and may change its settings."""
+    first = db.query(User).order_by(User.id).first()
+    return first is not None and first.id == user.id
 
 
 def register_user(username: str, email: str, password: str, db) -> User:

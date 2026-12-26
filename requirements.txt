@@ -6,5 +6,4 @@ python-dotenv
 pypdf
 sqlalchemy
 passlib[bcrypt]
-python-jose[cryptography]
 pyjwt

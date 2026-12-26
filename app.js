@@ -207,6 +207,7 @@ document.addEventListener("DOMContentLoaded", () => {
         elements.appScreen.classList.remove("hidden");
         elements.currentUser.textContent = state.user?.username || "User";
         elements.currentUserId.textContent = `ID: ${state.user?.id ?? "-"}`;
+        loadConfig();
     }
 
     function setSession(authPayload) {
@@ -607,6 +608,7 @@ document.addEventListener("DOMContentLoaded", () => {
     async function loadConfig() {
         try {
             const res = await fetch("/api/config");
+            if (!res.ok) return;
             const data = await res.json();
             state.config = data;
             updateConfigUI();
@@ -709,7 +711,7 @@ document.addEventListener("DOMContentLoaded", () => {
             fileItem.innerHTML = `
                 <div class="file-info">
                     <i data-lucide="file" class="file-icon"></i>
-                    <span class="file-name" title="${file.name}">${file.name}</span>
+                    <span class="file-name" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</span>
                 </div>
                 <span class="file-meta">${formatBytes(file.size)}</span>
             `;
@@ -760,7 +762,7 @@ document.addEventListener("DOMContentLoaded", () => {
             fileItem.innerHTML = `
                 <div class="file-info">
                     <i data-lucide="${icon}" class="file-icon"></i>
-                    <span class="file-name" title="${page.name}">${cleanName}</span>
+                    <span class="file-name" title="${escapeHtml(page.name)}">${escapeHtml(cleanName)}</span>
                 </div>
             `;
 
@@ -853,17 +855,34 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     };
 
+    // Links between wiki pages. One listener for the whole page, so no inline script is needed.
+    document.addEventListener("click", (event) => {
+        const link = event.target.closest("a[data-wiki-page]");
+        if (!link) return;
+        event.preventDefault();
+        window.app.viewWikiPage(link.dataset.wikiPage);
+    });
+
+    // Wiki pages and AI answers can contain anything, so clean the HTML before showing it.
+    function renderMarkdown(markdownText) {
+        return DOMPurify.sanitize(marked.parse(parseWikiLinks(markdownText)), {
+            USE_PROFILES: { html: true },
+            FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select"],
+            FORBID_ATTR: ["style"]
+        });
+    }
+
     function parseWikiLinks(markdownText) {
         if (!markdownText) return "";
         // Parse [[link-target|Display text]] or [[link-target#anchor|Display text]]
         let processed = markdownText.replace(/\[\[([^\]|#\n]+)(?:#([^\]|#\n]+))?\|([^\]\n]+)\]\]/g, (match, page, anchor, text) => {
             const cleanLink = page.trim().toLowerCase().replace(/\s+/g, '-');
-            return `<a class="wiki-link" href="#" onclick="event.preventDefault(); window.app.viewWikiPage('${cleanLink}.md')">${text}</a>`;
+            return `<a class="wiki-link" href="#" data-wiki-page="${escapeHtml(cleanLink)}.md">${escapeHtml(text)}</a>`;
         });
         // Parse [[link-target]] or [[link-target#anchor]]
         processed = processed.replace(/\[\[([^\]|#\n]+)(?:#([^\]|#\n]+))?\]\]/g, (match, page, anchor) => {
             const cleanLink = page.trim().toLowerCase().replace(/\s+/g, '-');
-            return `<a class="wiki-link" href="#" onclick="event.preventDefault(); window.app.viewWikiPage('${cleanLink}.md')">${page}</a>`;
+            return `<a class="wiki-link" href="#" data-wiki-page="${escapeHtml(cleanLink)}.md">${escapeHtml(page)}</a>`;
         });
         return processed;
     }
@@ -895,7 +914,7 @@ document.addEventListener("DOMContentLoaded", () => {
             renderWikiContent(data.filename, data.content);
         } catch (e) {
             elements.pageTitle.textContent = "Error Loading Page";
-            elements.markdownRenderer.innerHTML = `<div class="text-error">Error loading file ${filename}: ${e.message}</div>`;
+            elements.markdownRenderer.innerHTML = `<div class="text-error">Error loading file ${escapeHtml(filename)}: ${escapeHtml(e.message)}</div>`;
         }
     }
 
@@ -912,9 +931,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     <i data-lucide="file-warning"></i>
                 </div>
                 <h2>Wiki Page Not Found</h2>
-                <p>The page <strong>${cleanName}</strong> does not exist yet. You can create it manually, or trigger the Agent to query/compile data into it.</p>
+                <p>The page <strong>${escapeHtml(cleanName)}</strong> does not exist yet. You can create it manually, or trigger the Agent to query/compile data into it.</p>
                 <button id="btn-create-page-missing" class="primary-btn">
-                    <i data-lucide="file-plus"></i> Create "${cleanName}" Manually
+                    <i data-lucide="file-plus"></i> Create "${escapeHtml(cleanName)}" Manually
                 </button>
             </div>
         `;
@@ -963,8 +982,7 @@ document.addEventListener("DOMContentLoaded", () => {
         elements.metaTags.textContent = metadata.tags.length > 0 ? metadata.tags.join(", ") : "None";
 
         // Render Markdown content
-        const linkProcessedMarkdown = parseWikiLinks(parsedContent);
-        elements.markdownRenderer.innerHTML = marked.parse(linkProcessedMarkdown);
+        elements.markdownRenderer.innerHTML = renderMarkdown(parsedContent);
         elements.markdownEditor.value = rawContent;
 
         lucide.createIcons();
@@ -1240,7 +1258,7 @@ document.addEventListener("DOMContentLoaded", () => {
         state.draftedPage = null;
 
         // User bubble
-        appendChatMessage("User", val, "user-msg");
+        appendChatMessage("User", escapeHtml(val), "user-msg");
         
         // Agent loading bubble
         const loadingMsgId = appendChatMessage("Agent", `<span class="text-muted"><i data-lucide="loader" class="loader-anim"></i> Searching index and synthesizing...</span>`, "agent-msg");
@@ -1260,7 +1278,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             if (res.ok) {
                 // Parse citations to render as links in chat body
-                const answerHTML = marked.parse(parseWikiLinks(data.answer));
+                const answerHTML = renderMarkdown(data.answer);
                 appendChatMessage("Agent", answerHTML, "agent-msg");
                 
                 // Show draft save card if suggested by the agent
@@ -1270,7 +1288,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     elements.savePageCard.classList.remove("hidden");
                 }
             } else {
-                appendChatMessage("Agent", `<span class="text-error">Error: ${formatApiError(data.detail, "Query synthesis failed")}</span>`, "agent-msg");
+                appendChatMessage("Agent", `<span class="text-error">Error: ${escapeHtml(formatApiError(data.detail, "Query synthesis failed"))}</span>`, "agent-msg");
             }
         } catch (e) {
             document.getElementById(loadingMsgId).remove();
@@ -1294,7 +1312,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const data = await res.json();
             if (res.ok) {
                 elements.savePageCard.classList.add("hidden");
-                appendChatMessage("System", `Compounding page saved successfully! Opening [[${page.filename.replace('.md', '')}]]`, "agent-msg");
+                appendChatMessage("System", `Compounding page saved successfully! Opening [[${escapeHtml(page.filename.replace('.md', ''))}]]`, "agent-msg");
                 fetchWikiPages();
                 viewWikiPage(page.filename);
                 state.draftedPage = null;
@@ -1404,7 +1422,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function writeTerminalLine(terminalElement, text, className = "") {
         const line = document.createElement("div");
         line.className = `terminal-line ${className}`;
-        line.innerHTML = text;
+        line.textContent = text;
         terminalElement.appendChild(line);
         terminalElement.scrollTop = terminalElement.scrollHeight;
     }
@@ -1453,6 +1471,5 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // Initialize Startup
-    loadConfig();
     restoreSession();
 });

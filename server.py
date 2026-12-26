@@ -13,23 +13,26 @@ from io import BytesIO
 
 from pypdf import PdfReader
 
+import settings
 import agent
 from database import engine, Base, SessionLocal, User, Project, ProjectMembership, WikiPage, RawDocument, PermissionLevel, get_db, init_db
 from auth import (
-    get_current_user, create_access_token, authenticate_user, register_user,
+    get_current_user, is_owner_account, create_access_token, authenticate_user, register_user,
     UserSchema, UserRegisterSchema, UserLoginSchema, TokenSchema, ACCESS_TOKEN_EXPIRE_MINUTES
 )
 
 app = FastAPI(title="LLMwiki Server")
 
-# Enable CORS for development
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# The app serves its own pages, so other sites get no access by default.
+# To allow some, list them in CORS_ORIGINS, separated by commas.
+cors_origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
+if cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 # Paths
 BASE_DIR = Path(__file__).resolve().parent
@@ -47,19 +50,9 @@ def startup_event():
     """Initialize database on application startup"""
     init_db()
     
-    # Load .env on startup
-    env_path = BASE_DIR / ".env"
-    if env_path.exists():
-        try:
-            with open(env_path, "r", encoding="utf-8") as f:
-                for line in f:
-                    if "=" in line:
-                        key, val = line.strip().split("=", 1)
-                        if key == "GEMINI_API_KEY":
-                            os.environ["GEMINI_API_KEY"] = val
-                            agent.get_client()
-        except Exception as e:
-            print(f"Error loading .env on startup: {e}")
+    # settings.py has already loaded .env
+    if os.environ.get("GEMINI_API_KEY"):
+        agent.get_client()
     
     print("✓ Database initialized")
 
@@ -435,20 +428,27 @@ def list_project_members(
     return members
 
 @app.post("/api/config")
-def save_config(req: ConfigSaveRequest):
-    """Save API configuration"""
+def save_config(
+    req: ConfigSaveRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Save API configuration (owner account only)"""
+    if not is_owner_account(current_user, db):
+        raise HTTPException(status_code=403, detail="Only the first account created can change the API key")
+    
+    api_key = req.api_key.strip()
+    if not api_key:
+        raise HTTPException(status_code=400, detail="API Key cannot be empty")
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", api_key):
+        raise HTTPException(status_code=400, detail="API Key contains characters that aren't allowed")
+    
     try:
-        api_key = req.api_key.strip()
-        if not api_key:
-            raise HTTPException(status_code=400, detail="API Key cannot be empty")
-        
         # Set in environment
         os.environ["GEMINI_API_KEY"] = api_key
         
-        # Persist to local .env file
-        env_file = BASE_DIR / ".env"
-        with open(env_file, "w", encoding="utf-8") as f:
-            f.write(f"GEMINI_API_KEY={api_key}\n")
+        # Persist to local .env file, keeping its other settings
+        settings.save_setting("GEMINI_API_KEY", api_key, settings.ENV_FILE)
         
         # Re-configure the agent module
         agent.get_client()
@@ -493,13 +493,16 @@ def check_project_access(project_id: int, user: User, db: Session, required_leve
 # ============================================================================
 
 @app.get("/api/config")
-def get_config():
-    """Get API configuration (without requiring authentication)"""
+def get_config(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get API configuration (signed-in users only)"""
     api_key = os.environ.get("GEMINI_API_KEY", "")
     # Mask API Key for security
     masked_key = ""
     if api_key:
-        masked_key = api_key[:4] + "..." + api_key[-4:] if len(api_key) > 8 else "Configured"
+        masked_key = "..." + api_key[-4:] if len(api_key) > 8 and is_owner_account(current_user, db) else "Configured"
     return {
         "api_key_configured": bool(api_key),
         "masked_key": masked_key,
@@ -921,7 +924,8 @@ def lint_wiki(
 # ============================================================================
 
 if __name__ == "__main__":
-    host = os.environ.get("HOST", "0.0.0.0")
+    # Only this computer can connect unless HOST is changed (for example to 0.0.0.0)
+    host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "8000"))
     reload_enabled = os.environ.get("RELOAD", "false").lower() == "true"
     uvicorn.run("server:app", host=host, port=port, reload=reload_enabled)

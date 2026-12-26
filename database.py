@@ -5,6 +5,7 @@ from sqlalchemy import create_engine, Column, String, Integer, DateTime, Foreign
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, relationship
 from passlib.context import CryptContext
+import settings  # loads .env before DATABASE_URL is read
 import enum
 
 # Database setup

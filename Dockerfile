@@ -37,6 +37,9 @@ RUN useradd -m -u 1000 llmwiki \
 
 USER llmwiki
 
+# Inside the container the server must listen on all addresses
+ENV HOST=0.0.0.0
+
 # Expose port
 EXPOSE 8000
 

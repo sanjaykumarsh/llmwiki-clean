@@ -6,11 +6,12 @@ services:
       dockerfile: Dockerfile
     container_name: llmwiki-app
     ports:
-      - "8000:8000"
+      # Only this computer can connect. Use "8000:8000" to open it to your network.
+      - "127.0.0.1:8000:8000"
     environment:
       # API Configuration
       - GEMINI_API_KEY=${GEMINI_API_KEY}
-      - SECRET_KEY=${SECRET_KEY:-change-this-to-a-secure-random-key}
+      - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY in .env - see .env.example}
       
       # Database Configuration
       - DATABASE_URL=sqlite:////home/llmwiki/data/llmwiki.db
