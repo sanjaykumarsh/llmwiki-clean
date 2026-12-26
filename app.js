@@ -17,7 +17,7 @@ document.addEventListener("DOMContentLoaded", () => {
         config: {
             api_key_configured: false,
             masked_key: "",
-            default_model: "gemini-1.5-flash"
+            default_model: "gemini-3.5-flash-lite"
         },
         rawFiles: [],
         wikiPages: [],

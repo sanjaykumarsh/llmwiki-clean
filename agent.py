@@ -3,22 +3,29 @@ import re
 import json
 import datetime
 from pathlib import Path
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 
-# Setup Gemini API key
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-if GEMINI_API_KEY:
-    genai.configure(api_key=GEMINI_API_KEY)
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
-DEFAULT_MODEL = "gemini-flash-lite-latest"
-
-def get_client():
-    """Returns the genai model config."""
+def get_client() -> genai.Client:
+    """Returns a Gemini client that uses the current API key."""
     key = os.environ.get("GEMINI_API_KEY", "")
     if not key:
         raise ValueError("GEMINI_API_KEY environment variable is not set.")
-    genai.configure(api_key=key)
-    return genai
+    return genai.Client(api_key=key)
+
+def ask_gemini(prompt: str, model_name: str) -> dict:
+    """Sends a prompt to Gemini and returns its JSON answer."""
+    client = get_client()
+    response = client.models.generate_content(
+        model=model_name,
+        contents=prompt,
+        config=types.GenerateContentConfig(response_mime_type="application/json"),
+    )
+    if not response.text:
+        raise ValueError("Gemini returned an empty answer. It may have blocked the request.")
+    return json.loads(response.text)
 
 def extract_text(file_path: Path) -> str:
     """Extracts text content from various file types."""
@@ -214,15 +221,7 @@ Do not include any wrapper other than the JSON block.
 """
     
     # Configure Gemini API
-    client = get_client()
-    model = client.GenerativeModel(model_name)
-    
-    response = model.generate_content(
-        prompt,
-        generation_config={"response_mime_type": "application/json"}
-    )
-    
-    result = json.loads(response.text)
+    result = ask_gemini(prompt, model_name)
     
     # Apply changes atomically
     modified_files = []
@@ -403,15 +402,7 @@ You MUST output your response in JSON format matching this schema:
 }}
 """
     
-    client = get_client()
-    model = client.GenerativeModel(model_name)
-    
-    response = model.generate_content(
-        prompt,
-        generation_config={"response_mime_type": "application/json"}
-    )
-    
-    result = json.loads(response.text)
+    result = ask_gemini(prompt, model_name)
     
     # Log query operation
     log_path = wiki_dir / "log.md"
@@ -605,15 +596,7 @@ You MUST output your response in JSON format matching this schema:
 }}
 """
     
-    client = get_client()
-    model = client.GenerativeModel(model_name)
-    
-    response = model.generate_content(
-        prompt,
-        generation_config={"response_mime_type": "application/json"}
-    )
-    
-    result = json.loads(response.text)
+    result = ask_gemini(prompt, model_name)
     
     return result
 
@@ -706,15 +689,7 @@ Be extremely thorough. Cite correctly. Make sure filenames are lowercase, kebab-
 Do not include any wrapper other than the JSON block.
 """
     
-    client = get_client()
-    model = client.GenerativeModel(model_name)
-    
-    response = model.generate_content(
-        prompt,
-        generation_config={"response_mime_type": "application/json"}
-    )
-    
-    result = json.loads(response.text)
+    result = ask_gemini(prompt, model_name)
     
     # Apply changes to database
     modified_files = []
@@ -891,15 +866,7 @@ You MUST output your response in JSON format matching this schema:
 }}
 """
     
-    client = get_client()
-    model = client.GenerativeModel(model_name)
-    
-    response = model.generate_content(
-        prompt,
-        generation_config={"response_mime_type": "application/json"}
-    )
-    
-    result = json.loads(response.text)
+    result = ask_gemini(prompt, model_name)
     return result
 
 
@@ -1011,13 +978,5 @@ You MUST output your response in JSON format matching this schema:
 }}
 """
     
-    client = get_client()
-    model = client.GenerativeModel(model_name)
-    
-    response = model.generate_content(
-        prompt,
-        generation_config={"response_mime_type": "application/json"}
-    )
-    
-    result = json.loads(response.text)
+    result = ask_gemini(prompt, model_name)
     return result

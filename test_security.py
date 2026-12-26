@@ -52,6 +52,17 @@ class SecretKeyTests(unittest.TestCase):
         self.assertIn("GEMINI_API_KEY=keep-me", self.env_file.read_text())
 
 
+    def test_saved_setting_fills_an_empty_variable(self):
+        """Docker passes an empty GEMINI_API_KEY when none is set."""
+        self.env_file.write_text("GEMINI_API_KEY=saved\n")
+        os.environ["GEMINI_API_KEY"] = ""
+        settings.load_settings(self.env_file)
+        self.assertEqual(os.environ["GEMINI_API_KEY"], "saved")
+        os.environ["GEMINI_API_KEY"] = "from-environment"
+        settings.load_settings(self.env_file)
+        self.assertEqual(os.environ["GEMINI_API_KEY"], "from-environment")
+
+
 class ApiTests(unittest.TestCase):
     def setUp(self):
         engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
@@ -92,6 +103,9 @@ class ApiTests(unittest.TestCase):
 
     def me(self, headers):
         return self.client.get("/api/auth/me", headers=headers).status_code
+
+    def test_health_check_needs_no_sign_in(self):
+        self.assertEqual(self.client.get("/api/health").json(), {"status": "ok"})
 
     def test_real_login_is_accepted(self):
         self.assertEqual(self.me(self.owner), 200)

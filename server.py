@@ -5,6 +5,7 @@ from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Depends, sta
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 import uvicorn
 import re
@@ -49,10 +50,6 @@ WIKI_DIR.mkdir(exist_ok=True)
 def startup_event():
     """Initialize database on application startup"""
     init_db()
-    
-    # settings.py has already loaded .env
-    if os.environ.get("GEMINI_API_KEY"):
-        agent.get_client()
     
     print("✓ Database initialized")
 
@@ -120,6 +117,12 @@ def get_index():
     if not index_file.exists():
         raise HTTPException(status_code=404, detail="index.html not found")
     return FileResponse(index_file)
+
+@app.get("/api/health")
+def health(db: Session = Depends(get_db)):
+    """Tells Docker that the server and its database are working"""
+    db.execute(text("SELECT 1"))
+    return {"status": "ok"}
 
 @app.get("/styles.css")
 def get_styles():
@@ -449,9 +452,6 @@ def save_config(
         
         # Persist to local .env file, keeping its other settings
         settings.save_setting("GEMINI_API_KEY", api_key, settings.ENV_FILE)
-        
-        # Re-configure the agent module
-        agent.get_client()
         
         return {"status": "success", "message": "API key updated and saved to .env"}
     except Exception as e:

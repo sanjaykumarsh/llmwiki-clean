@@ -71,6 +71,11 @@ build/
 *.db.backup
 *.sql
 
+# Your documents and data
+raw/
+wiki/
+*.db
+
 # Logs
 logs/
 *.log
