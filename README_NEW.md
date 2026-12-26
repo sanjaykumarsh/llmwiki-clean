@@ -427,7 +427,7 @@ docker run -p 8000:8000 -e GEMINI_API_KEY=sk-... llmwiki
 
 ## License
 
-This project is provided as-is. Use and modify freely.
+Licensed under the [Apache License 2.0](LICENSE).
 
 ---
 
