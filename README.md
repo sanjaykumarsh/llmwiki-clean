@@ -77,3 +77,9 @@ This tests:
 
 ## 🔗 Obsidian Integration
 Because LLMwiki maintains Obsidian standards, you can open the parent workspace folder directly as a vault in Obsidian. The LLM agent acts as the developer and indexer, and Obsidian can serve as your viewer, letting you browse the graph, run manual edits, or export slide decks via Marp.
+
+---
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).
